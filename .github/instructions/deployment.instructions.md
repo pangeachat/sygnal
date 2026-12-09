@@ -1,5 +1,6 @@
 ---
 applyTo: "**/.github/workflows/**,**/deploy*,**/docker/**"
+description: "How the Sygnal push gateway is built and deployed: staging on push to main, production on release, the Ansible setup on the Synapse hosts, and the Terraform it relies on."
 ---
 
 # Sygnal Deployment

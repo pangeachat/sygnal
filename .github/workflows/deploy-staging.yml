@@ -67,6 +67,8 @@ jobs:
           file: docker/Dockerfile
           push: true
           platforms: linux/amd64
+          build-args: |
+            SENTRY_RELEASE=${{ github.sha }}
           tags: |
             ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
           cache-from: type=gha

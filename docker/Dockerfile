@@ -98,6 +98,12 @@ COPY --from=builder /install /usr/local
 RUN groupadd --system --gid 1001 sygnal \
   && useradd --system --uid 1001 --gid 1001 sygnal
 
+# The commit this image was built from. The Sentry SDK reads it by itself, and
+# without it Sentry cannot tell whether an error came after a fix. Empty in a
+# local build, which then sends no release.
+ARG SENTRY_RELEASE=
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+
 USER sygnal
 
 EXPOSE 6000/tcp

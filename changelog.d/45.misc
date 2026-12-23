@@ -1,0 +1,1 @@
+Drop support for Python versions older than 3.11 and Twisted versions older than 21.2.0, and run the old dependencies CI job on Python 3.11.

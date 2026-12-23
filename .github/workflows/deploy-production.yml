@@ -274,3 +274,17 @@ jobs:
         run: |
           curl -s -X POST "https://matrix-client.matrix.org/_matrix/client/v3/logout" \
             -H "Authorization: Bearer ${{ steps.login.outputs.token }}" || true
+
+  # Its own job, so a failure here cannot undo or block the deploy. It lets Sentry
+  # reopen an issue that a "Fixes <ISSUE>" commit closed (pangeachat/.github#323).
+  link-sentry-commits:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: pangeachat/workflows/.github/actions/link-sentry-commits@d3645f050db4912c7ff2306e26089bf4d8e53e9f # main
+        with:
+          sentry-project: sygnal
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}

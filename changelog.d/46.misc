@@ -1,0 +1,1 @@
+Do not deploy staging for a commit that changes only agent settings under `.claude/`.

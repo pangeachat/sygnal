@@ -3,6 +3,10 @@ name: Deploy to Staging
 on:
   push:
     branches: [main]
+    # `.claude/` holds agent settings; the harness commits its settings sync to main
+    # by itself, and each of those commits rebuilt the image and restarted staging Sygnal.
+    paths-ignore:
+      - ".claude/**"
   workflow_dispatch:
 
 permissions:

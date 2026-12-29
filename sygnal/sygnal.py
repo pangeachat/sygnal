@@ -59,6 +59,46 @@ CONFIG_DEFAULTS: Dict[str, Any] = {
 }
 
 
+def _init_sentry(dsn: str) -> None:
+    """
+    Initialise the Sentry SDK, such that anything we log at ERROR or above is
+    reported to Sentry.
+
+    We support a wide range of sentry-sdk versions, as Linux distributions package
+    much older versions than those available on PyPI.
+
+    Args:
+        dsn: The Sentry DSN to report to.
+    """
+    import sentry_sdk
+
+    sentry_major_version = int(sentry_sdk.VERSION.split(".")[0])
+    if sentry_major_version < 3:
+        # The defaults already report logged errors.
+        sentry_sdk.init(dsn)
+        return
+
+    # sentry-sdk 3.0 changed a number of defaults that we relied upon. See
+    # https://github.com/getsentry/sentry-python/blob/3.1.0/MIGRATION_GUIDE.md
+    from sentry_sdk.integrations.logging import LoggingIntegration
+
+    sentry_sdk.init(
+        dsn,
+        integrations=[
+            # No longer enabled by default. Without it, we'd report next to nothing,
+            # as we catch and log most exceptions.
+            #
+            # `level` controls which log lines are sent to Sentry's separate "Logs"
+            # product. Note that it has a different meaning before 3.0, where it
+            # controls which log lines are recorded as breadcrumbs.
+            LoggingIntegration(event_level=logging.ERROR, level=None),
+        ],
+        # Local variables hold message text and push tokens.
+        attach_stacktrace=False,
+        data_collection={"stack_frame_variables": False},
+    )
+
+
 class SygnalReactor(
     IReactorFDSet,
     IReactorPluggableNameResolver,
@@ -110,10 +150,8 @@ class Sygnal:
 
         sentrycfg = config["metrics"]["sentry"]
         if sentrycfg["enabled"] is True:
-            import sentry_sdk
-
             logger.info("Initialising Sentry")
-            sentry_sdk.init(sentrycfg["dsn"])
+            _init_sentry(sentrycfg["dsn"])
 
         if config.get("db") is not None:
             logger.warning(
@@ -345,6 +383,7 @@ def main() -> None:
     # TODO we don't want to have to install the reactor, when we can get away with
     #   it
     asyncioreactor.install()
+    from twisted.internet import reactor
 
     # we remove the global reactor to make it evident when it has accidentally
     # been used:
@@ -357,8 +396,9 @@ def main() -> None:
     config = parse_config()
     config = merge_left_with_defaults(CONFIG_DEFAULTS, config)
     check_config(config)
-    custom_reactor = cast(SygnalReactor, asyncioreactor.AsyncioSelectorReactor())
-    sygnal = Sygnal(config, custom_reactor)
+    # This must be the installed reactor: with newer Twisted a second one has its own
+    # event loop, and HTTP request bodies are written from the installed one.
+    sygnal = Sygnal(config, cast(SygnalReactor, reactor))
     sygnal.run()
 
 

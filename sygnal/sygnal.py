@@ -93,24 +93,9 @@ def _init_sentry(dsn: str) -> None:
             # controls which log lines are recorded as breadcrumbs.
             LoggingIntegration(event_level=logging.ERROR, level=None),
         ],
-        data_collection={
-            # No longer done by default.
-            # Filter the values of local variables with sensitive names (those
-            # containing "password", "token", "key", etc.) out of stack traces.
-            # They are replaced with `[Filtered]` before being sent off to
-            # Sentry.
-            "stack_frame_variables": {
-                # See https://docs.sentry.io/platforms/python/data-management/sensitive-data/#local-variables
-                # for the terms that are denied.
-                "mode": "denylist",
-                "terms": [
-                    # Don't send request/response headers, which can contain `Authorization` values.
-                    "headers",
-                    # Contains a subscription's `auth` secret.
-                    "subscription_info",
-                ],
-            },
-        },
+        # Local variables hold message text and push tokens.
+        attach_stacktrace=False,
+        data_collection={"stack_frame_variables": False},
     )
 
 
@@ -398,6 +383,7 @@ def main() -> None:
     # TODO we don't want to have to install the reactor, when we can get away with
     #   it
     asyncioreactor.install()
+    from twisted.internet import reactor
 
     # we remove the global reactor to make it evident when it has accidentally
     # been used:
@@ -410,8 +396,9 @@ def main() -> None:
     config = parse_config()
     config = merge_left_with_defaults(CONFIG_DEFAULTS, config)
     check_config(config)
-    custom_reactor = cast(SygnalReactor, asyncioreactor.AsyncioSelectorReactor())
-    sygnal = Sygnal(config, custom_reactor)
+    # This must be the installed reactor: with newer Twisted a second one has its own
+    # event loop, and HTTP request bodies are written from the installed one.
+    sygnal = Sygnal(config, cast(SygnalReactor, reactor))
     sygnal.run()
 
 

@@ -1,0 +1,1 @@
+Merge upstream Sygnal up to 2026-12-23, with its dependency updates and its move to Python 3.14 and Debian trixie in the Docker image.
